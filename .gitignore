@@ -74,3 +74,18 @@ __pycache__/
 # 独立工具/知识库数据（各自独立仓库或大体积运行时数据）
 /autolisp-set/
 /kb-semantic/
+
+# 独立仓库/临时构建目录（各自有 .git 或体积很大，禁止随根仓库提交）
+/atlisp-cli/
+/atlisp-dwg-kb/
+/kms/
+/.lib-fas-test/
+/.tmp-zd/
+
+# opencode 连通性测试残留
+/opencode_remote_test.txt
+/opencode_shared_test_*.txt
+
+# 独立仓库 / 构建产物
+/semantic-kb/
+/video/
