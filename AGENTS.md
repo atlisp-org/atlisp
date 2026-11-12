@@ -45,7 +45,10 @@ make forum-scan BOARD=3        # 抓 forum-3（AutoLISP 编程技术）→ repor
 ./push-pkg.sh <包名> "提交信息" [--lint] [--check] [--force]
 ```
 
-- 每个包是独立 git 仓库，脚本在 `packages/<包名>/` 内执行 pull → add → commit → push（推到 gitee）
+- 仓库布局自动识别：多数包在 `packages/` 单仓库里（脚本只 `add`/`commit` 指定包路径，
+  不会把其它包的改动带进提交）；`dev-tools/`、`at-pm/` 等自带 `.git` 的包按独立仓库处理
+- 脚本执行 pull → add（仅该包）→ commit → push（推到 gitee）；`--check` 只看变更、
+  `--lint` 先跑 atlisp-lint、`--force` 用 `--force-with-lease` 强制推送
 - 包内容变更必须用 push-pkg.sh 提交，不要手动在包目录外操作
 - 子模块指针（根仓库）需要在根仓库单独 commit
 
