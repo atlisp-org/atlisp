@@ -4,10 +4,10 @@ CAD 应用云管理系统（AutoCAD/ZWCAD/GStarCAD/BricsCAD 内的 AutoLISP 生�
 
 ## 仓库结构（重要）
 
-根仓库 + **4 个 git 子模块** + **9 个独立 git 仓库**，每个子目录都是独立仓库：
+根仓库 + **4 个 git 子模块** + **10 个独立 git 仓库**，每个子目录都是独立仓库：
 
 - 子模块：`packages/`（73 个应用包，各含 `pkg.lsp`；`gis-tools/` 缺 pkg.lsp）、`lib/`（862 个函数，`src/<ns>/<fn>.lsp` 每文件一个函数）、`docs/`、`vscode/`
-- 独立仓库：`kernel/`、`mcp-server/`、`agent/`、`parser/`、`server/`、`atlispcc/`、`atlisp-lint/`、`private-packages/`、`atlisp-lsp/`
+- 独立仓库：`kernel/`、`mcp-server/`、`agent/`、`parser/`、`server/`、`atlispcc/`、`atlisp-lint/`、`private-packages/`、`atlisp-lsp/`、`sign-proxy/`（内网代码签名代理）
 - `web/`、`dwg-knowledge-base/` 为独立实验目录，不在 Makefile 管理范围
 
 **关键约束**：

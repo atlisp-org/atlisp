@@ -186,7 +186,7 @@ clean:
 	@echo "$(BLUE)清理构建产物...$(NC)"
 	cd $(VSCODE_DIR) && npm run clean 2>/dev/null || true
 	cd $(LIB_DIR) && $(LINT_TOOL) --clear-cache 2>/dev/null || true
-	find $(TARGET_DIR) -name "*.fas" -delete 2>/dev/null || true
+	find $(TARGET_DIR) -name "*.fas" -not -path "*/tests/*" -delete 2>/dev/null || true
 	@echo "$(GREEN)清理完成$(NC)"
 
 # 列出所有包
@@ -269,7 +269,7 @@ email-test:
 .PHONY: sync-projects
 sync-projects:
 	@echo "$(BLUE)同步独立项目...$(NC)"
-	@for project in kernel mcp-server agent parser server atlispcc atlisp-lint private-packages; do \
+	@for project in kernel mcp-server agent parser server atlispcc atlisp-lint private-packages sign-proxy; do \
 		if [ -d "$(TARGET_DIR)/$$project/.git" ]; then \
 			echo "$(BLUE)同步 $$project...$(NC)"; \
 			cd $(TARGET_DIR)/$$project && git pull 2>/dev/null || echo "$(YELLOW)警告: $$project 同步失败$(NC)"; \
@@ -281,7 +281,7 @@ sync-projects:
 .PHONY: status-projects
 status-projects:
 	@echo "$(BLUE)独立项目状态:$(NC)"
-	@for project in kernel mcp-server agent parser server atlispcc atlisp-lint private-packages; do \
+	@for project in kernel mcp-server agent parser server atlispcc atlisp-lint private-packages sign-proxy; do \
 		if [ -d "$(TARGET_DIR)/$$project/.git" ]; then \
 			echo "$(YELLOW)$$project:$(NC)"; \
 			cd $(TARGET_DIR)/$$project && git status --short 2>/dev/null; \

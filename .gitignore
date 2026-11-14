@@ -50,6 +50,7 @@ packages-private/
 /atlisp-lint/
 /atlispcc/
 /mcp-server/
+/sign-proxy/
 /parser/
 /server/
 /web/
