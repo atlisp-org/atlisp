@@ -6,13 +6,13 @@ CAD 应用云管理系统（AutoCAD/ZWCAD/GStarCAD/BricsCAD 内的 AutoLISP 生�
 
 根仓库 + **4 个 git 子模块** + **10 个独立 git 仓库**，每个子目录都是独立仓库：
 
-- 子模块：`packages/`（73 个应用包，各含 `pkg.lsp`；`gis-tools/` 缺 pkg.lsp）、`lib/`（862 个函数，`src/<ns>/<fn>.lsp` 每文件一个函数）、`docs/`、`vscode/`
+- 子模块：`packages/`（86 个应用包，各含 `pkg.lsp`；`gis-tools/` 等 4 个目录缺 pkg.lsp）、`lib/`（862 个函数，`src/<ns>/<fn>.lsp` 每文件一个函数）、`docs/`、`vscode/`
 - 独立仓库：`kernel/`、`mcp-server/`、`agent/`、`parser/`、`server/`、`atlispcc/`、`atlisp-lint/`、`private-packages/`、`atlisp-lsp/`、`sign-proxy/`（内网代码签名代理）
 - `web/`、`dwg-knowledge-base/` 为独立实验目录，不在 Makefile 管理范围
 
 **关键约束**：
 - git 操作（commit/push）必须在对应子目录内执行；根仓库只跟踪子模块指针和根级文件，不要在根目录 `git add .` 把子目录内容一起提交
-- `packages/<包名>/` 每个包本身也是独立 git 仓库
+- `packages/` 内部：只有 `dev-tools/`、`at-pm/` 是子模块，其余 84 个包在 packages monorepo 内
 - `atlisp-lsp` 不在 `make sync-projects` 的循环列表里，需手动 pull
 - 子项目有自己的 AGENTS.md（`lib/`、`kernel/`、`mcp-server/`、`atlispcc/`、`server/`、`atlisp-lint/`、`vscode/`），进入对应子项目工作前先读它
 - `.opencode/skills/` 有 14 个技能（lint-pkg、compile-lsp、push-pkg、publish-atlisp、build-mcp、sync-all 等），按触发词自动加载
@@ -42,15 +42,13 @@ make forum-scan BOARD=3        # 抓 forum-3（AutoLISP 编程技术）→ repor
 ## 包发布（重要流程）
 
 ```bash
-./push-pkg.sh <包名> "提交信息" [--lint] [--check] [--force]
+cd packages && git add <包名> && git commit -m "..." && git push
 ```
 
-- 仓库布局自动识别：多数包在 `packages/` 单仓库里（脚本只 `add`/`commit` 指定包路径，
-  不会把其它包的改动带进提交）；`dev-tools/`、`at-pm/` 等自带 `.git` 的包按独立仓库处理
-- 脚本执行 pull → add（仅该包）→ commit → push（推到 gitee）；`--check` 只看变更、
-  `--lint` 先跑 atlisp-lint、`--force` 用 `--force-with-lease` 强制推送
-- 包内容变更必须用 push-pkg.sh 提交，不要手动在包目录外操作
-- 子模块指针（根仓库）需要在根仓库单独 commit
+- 包内容变更直接在 `packages/` monorepo 内按包路径 `git add`，不会影响其它包
+- `dev-tools/`、`at-pm/` 是子模块：内部改动在子模块仓库完成，再在 `packages/` 升级指针
+- `push-pkg.sh` 仅作为兼容脚本保留，不再要求使用
+- 根仓库只提交 submodule 指针和根级文件；提交前建议在 packages 跑 `make audit && ./validate-all.sh <包名>`
 
 ## 代码规范（.lsp 文件）
 
