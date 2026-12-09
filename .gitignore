@@ -90,3 +90,16 @@ __pycache__/
 # 独立仓库 / 构建产物
 /semantic-kb/
 /video/
+
+# 独立实验仓库（各自有 .git，大体积，不进根仓库）
+/3d/
+/3d-viewer/
+
+# 根目录临时探测/测试残留
+/_probe*.dxf
+/_p*.dxf
+/_dwg_test.txt
+/_res*.txt
+/_timing.txt
+/arch.dxf
+/住建局.org
