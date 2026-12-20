@@ -80,7 +80,10 @@ git submodule sync --recursive
 # 初始化并更新子模块
 log "执行 git submodule update --init --recursive..."
 if ! git submodule update --init --recursive; then
-    error_exit "子模块初始化失败"
+    # exit 4 = 确定性环境门（子模块本地修改/指针漂移），重试不会自愈；
+    # work-service.sh 对 exit 4 按即败型处理，不再盲目重试。
+    log "错误: 子模块初始化失败（本地修改/指针漂移等确定性环境门，重试无效）"
+    exit 4
 fi
 
 # 检查所有子模块是否在main分支
