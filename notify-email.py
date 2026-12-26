@@ -103,6 +103,14 @@ def send_email(subject, html_content):
             server.login(SENDER_EMAIL, SENDER_PASSWORD)
             server.sendmail(SENDER_EMAIL, RECEIVER_EMAIL, msg.as_string())
         print(f"邮件已发送到 {RECEIVER_EMAIL}")
+        # 显式成功日志（正向证据：不再只能靠 email-fail.log 未增长间接推断送达）
+        try:
+            sent_log = Path.home() / "atlisp" / "logs" / "email-sent.log"
+            sent_log.parent.mkdir(parents=True, exist_ok=True)
+            with sent_log.open("a", encoding="utf-8") as fh:
+                fh.write(f"{datetime.now().astimezone().isoformat(timespec='seconds')} OK to={RECEIVER_EMAIL} subject={subject}\n")
+        except OSError:
+            pass
         return True
     except Exception as e:
         print(f"发送失败: {e}")
