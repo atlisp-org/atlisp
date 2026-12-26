@@ -313,6 +313,15 @@ grep -a '\[ERROR\]' logs/worker.log | tail -5
 cd atlisp-lint && npm install
 ```
 
+### CAD 池与双 CAD 运维要点（2026-12-26）
+
+- **找真实 PID 用 `cad_pool_discover`**：池条目 key 可能陈旧（如 `autocad-20404` 而真实 PID 31892），恢复/清理以 discover 返回的真实 PID 为准；mcp-server 的 discover 会对 PID 后缀不一致告警并刷新条目。
+- **只按 PID kill**：同机可能同时运行 T20 天正建筑（AutoCAD 2022 宿主，持有其他图纸），禁止按平台名批量杀进程；只 kill `cad_pool_discover` 确认的目标 PID。
+- **双 CAD 按键串窗**：`send_esc` 的 `SendKeys` 经目标 CAD `HWND`/进程激活校验后才发送；无法确认前台窗口时直接返回失败（`error`），宁可不发也不打到别的窗口。
+- **0 图纸态**：任何 eval 都会报 `No open document`，`Documents.Add()` 从 0 文档态不可靠；唯一可靠恢复是 `open_cad` 重启 CAD（新进程约 46s 就绪且自带 Drawing1）。
+- **COM busy 是瞬时故障**（~45s 自愈）：预检先等 45s 重试一次；仍失败再走 open_cad 重连 / 按 PID kill 重启的持久恢复阶梯。
+- **运行态记录**：`status.json` 含 `window_24h` / `window_7d` 完成/失败/重试/partial/子失败计数；子失败写在 `tasks/done/*.task` 的 `partial` + `sub_failures` + `sub_failure_count`。
+
 ## 最佳实践
 
 1. **开发前**：运行 `make sync` 同步最新代码
