@@ -56,6 +56,8 @@ help:
 	@echo "  suggestions-latest - 查看最新建议"
 	@echo "  forum-scan    - 抓取明经论坛热帖生成摘要（BOARD=3 指定版块）"
 	@echo "  forum-crawl   - 全站限速扫描（所有版块首页 + 重点版块第2页）"
+	@echo "  ai-eval       - 统一 AI 评测门禁（FULL=1 追加 agent/mcp 测试）"
+	@echo "  ai-usage      - 汇总 AI 用量/成本报告（DAYS=7）"
 	@echo "  email-setup   - 配置邮件通知"
 	@echo "  email-test    - 测试邮件发送"
 	@echo "  all           - 运行所有检查"
@@ -340,6 +342,17 @@ smart-clear:
 .PHONY: smart-retry
 smart-retry:
 	./automation/smart-scheduler.sh retry $(TASK)
+
+# AI 统一评测门禁与用量报告（AI 底座 F 计划）
+.PHONY: ai-eval
+ai-eval:
+	@echo "$(BLUE)运行统一 AI 评测门禁...$(NC)"
+	$(PYTHON) automation/ai-eval.py $(if $(FULL),--full,)
+
+.PHONY: ai-usage
+ai-usage:
+	@echo "$(BLUE)汇总 AI 用量/成本...$(NC)"
+	$(PYTHON) automation/ai-usage-report.py --days $(or $(DAYS),7)
 
 # 快捷任务
 .PHONY: quick-sync
