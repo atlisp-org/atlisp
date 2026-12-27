@@ -5,9 +5,12 @@
 """
 
 import argparse
+import html
 import smtplib
 import os
+import re
 import sys
+from email.header import Header
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from datetime import datetime
@@ -45,43 +48,89 @@ def load_report(report_path=None):
         return f.read()
 
 
+def markdown_to_html(report_content):
+    """Markdown → HTML（优先用 markdown 库，失败时降级为安全的 pre 块）。"""
+    try:
+        import markdown
+        return markdown.markdown(
+            report_content,
+            extensions=["extra", "sane_lists", "toc"],
+            output_format="html5",
+        )
+    except Exception:
+        return "<pre>" + html.escape(str(report_content)) + "</pre>"
+
+
 def create_email_body(report_content, title="@lisp 开发建议报告"):
-    """创建邮件正文（HTML格式）"""
-    # 将Markdown转换为简单的HTML
-    html_content = report_content.replace('\n', '<br>')
-    html_content = html_content.replace('# ', '<h1>').replace('<h1>', '<h1>', 1)
+    """创建邮件正文（渲染后的 HTML 格式，兼容 Markdown 报告）。"""
+    title_html = html.escape(str(title), quote=True)
+    body_html = markdown_to_html(report_content or "")
+    now = datetime.now().strftime("%Y-%m-%d %H:%M")
+    return f"""<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{title_html}</title>
+  <style>
+    body {{ margin: 0; padding: 24px 12px; background: #f3f6fa; color: #1f2937;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+      line-height: 1.7; }}
+    .mail-wrap {{ max-width: 920px; margin: 0 auto; background: #fff; border: 1px solid #e3e8f0;
+      border-radius: 12px; overflow: hidden; }}
+    .mail-head {{ padding: 20px 26px; background: linear-gradient(135deg, #1e3a8a, #2563eb);
+      color: #fff; }}
+    .mail-title {{ font-size: 20px; font-weight: 700; line-height: 1.35; }}
+    .mail-meta {{ margin-top: 4px; font-size: 12px; opacity: .86; }}
+    .md-body {{ padding: 22px 26px; font-size: 14px; line-height: 1.72; color: #1f2937; }}
+    .md-body h1 {{ font-size: 21px; margin: 18px 0 10px; padding-bottom: 7px;
+      border-bottom: 2px solid #dbe4f0; color: #111827; }}
+    .md-body h2 {{ font-size: 17px; margin: 20px 0 8px; padding-bottom: 5px;
+      border-bottom: 1px solid #e5eaf2; color: #1e3a8a; }}
+    .md-body h3 {{ font-size: 15px; margin: 16px 0 6px; color: #334155; }}
+    .md-body h4 {{ font-size: 14px; margin: 14px 0 5px; color: #475569; }}
+    .md-body p {{ margin: 8px 0; }}
+    .md-body ul, .md-body ol {{ margin: 8px 0; padding-left: 24px; }}
+    .md-body li {{ margin: 4px 0; }}
+    .md-body code {{ font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px; background: #eef2f7; color: #0f172a; padding: 1px 5px;
+      border-radius: 4px; }}
+    .md-body pre {{ margin: 10px 0; padding: 12px 14px; background: #0f172a; color: #e2e8f0;
+      border-radius: 8px; overflow-x: auto; font-size: 12px; line-height: 1.6; }}
+    .md-body pre code {{ background: transparent; color: inherit; padding: 0; font-size: inherit; }}
+    .md-body blockquote {{ margin: 10px 0; padding: 8px 14px; border-left: 4px solid #60a5fa;
+      background: #eff6ff; color: #475569; }}
+    .md-body blockquote p {{ margin: 4px 0; }}
+    .md-body table {{ border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 13px; }}
+    .md-body th, .md-body td {{ border: 1px solid #dbe2ec; padding: 7px 9px;
+      text-align: left; vertical-align: top; }}
+    .md-body th {{ background: #eef4fb; color: #334155; font-weight: 600; }}
+    .md-body tr:nth-child(even) td {{ background: #f8fafc; }}
+    .md-body a {{ color: #2563eb; }}
+    .md-body img {{ max-width: 100%; height: auto; border-radius: 8px; }}
+    .md-body hr {{ border: 0; border-top: 1px solid #dbe2ec; margin: 16px 0; }}
+    .mail-foot {{ padding: 14px 26px; border-top: 1px solid #e6eaf0; background: #f8fafc;
+      color: #64748b; font-size: 12px; line-height: 1.7; }}
+  </style>
+</head>
+<body>
+  <div class="mail-wrap">
+    <div class="mail-head">
+      <div class="mail-title">{title_html}</div>
+      <div class="mail-meta">atlisp-worker · {html.escape(now)}</div>
+    </div>
+    <div class="md-body">{body_html}</div>
+    <div class="mail-foot">
+      此邮件由自动生成脚本发送 · 报告位置：~/atlisp/reports/ · 查看命令：make suggestions-latest
+    </div>
+  </div>
+</body>
+</html>
+"""
 
-    html = f"""
-    <html>
-    <head>
-        <style>
-            body {{ font-family: Arial, sans-serif; line-height: 1.6; color: #333; }}
-            h1 {{ color: #2c3e50; border-bottom: 2px solid #3498db; padding-bottom: 10px; }}
-            h2 {{ color: #34495e; }}
-            h3 {{ color: #7f8c8d; }}
-            .priority-high {{ color: #e74c3c; font-weight: bold; }}
-            .priority-medium {{ color: #f39c12; }}
-            .action-item {{ background: #f8f9fa; padding: 10px; margin: 5px 0; border-left: 4px solid #3498db; }}
-            code {{ background: #ecf0f1; padding: 2px 6px; border-radius: 3px; }}
-            .footer {{ margin-top: 30px; padding-top: 20px; border-top: 1px solid #ddd; color: #7f8c8d; font-size: 12px; }}
-        </style>
-    </head>
-    <body>
-        <h1>{title}</h1>
-        {html_content}
-        <div class="footer">
-            <p>此邮件由自动生成脚本发送</p>
-            <p>报告位置: ~/atlisp/reports/</p>
-            <p>查看命令: make suggestions-latest</p>
-        </div>
-    </body>
-    </html>
-    """
-    return html
 
-
-def send_email(subject, html_content):
-    """发送邮件"""
+def send_email(subject, html_content, plain_text=None):
+    """发送邮件（multipart/alternative：纯文本 + HTML）"""
     if not SENDER_PASSWORD:
         print("错误: 未设置邮箱密码")
         print("请设置环境变量: export EMAIL_PASSWORD='你的163授权码'")
@@ -89,13 +138,16 @@ def send_email(subject, html_content):
         return False
     
     msg = MIMEMultipart('alternative')
-    msg['Subject'] = subject
+    msg['Subject'] = Header(subject, 'utf-8')
     msg['From'] = SENDER_EMAIL
     msg['To'] = RECEIVER_EMAIL
-    
-    # 添加HTML内容
-    html_part = MIMEText(html_content, 'html', 'utf-8')
-    msg.attach(html_part)
+    msg['MIME-Version'] = '1.0'
+
+    # 纯文本兜底 + HTML 正文（支持 Markdown 报告渲染）
+    if plain_text is None:
+        plain_text = html.unescape(re.sub(r"<[^>]+>", " ", html_content))
+    msg.attach(MIMEText(plain_text, 'plain', 'utf-8'))
+    msg.attach(MIMEText(html_content, 'html', 'utf-8'))
     
     try:
         # 使用SSL连接
@@ -139,7 +191,7 @@ def main():
     today = datetime.now().strftime("%Y-%m-%d")
     subject = f"{args.title} - {today}"
 
-    if send_email(subject, html_content):
+    if send_email(subject, html_content, report):
         print("通知完成")
         return 0
     else:
