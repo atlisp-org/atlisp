@@ -264,7 +264,19 @@ work-service.sh 使用的任务类型（schedule.json 的 `type` 字段）：
 2. `ai-forum` 任务把摘要交给 AI，对照 `packages/`、`lib/src/`、`atlispcc/` 判断
    已覆盖/部分覆盖/未覆盖，写 `reports/forum[-N]-insights-<date>.md`。
 3. 报告中的 Top 候选（最多 3 条、工作量 S/M）写入 `reports/forum-candidates-<date>.json`，
-   由 worker 自动转成 **待审批计划**（`plans/pending/`），不会直接改代码。
+   由 worker 自动转成计划（`plans/pending/`，不会直接改代码）。
+4. **论坛需求自动评估并执行**：worker 每 5 分钟（以及批准检查时）对 `plans/pending/`
+   中的“论坛需求: ...”计划运行 `automation/forum-plan-eval.py --apply`：
+   - 校验结构完整性、目标路径/包是否存在（允许现有包内新增文件）、工作量 S/M；
+   - 拦截高危内容（`rm -rf`、强制推送、生产数据库操作、盗版/软件下载等）；
+   - 工作量 L / 目标不存在 / 高危项自动拒绝到 `plans/rejected/`（原因写入
+     `rejection_reason` 与 `auto_eval`），通过项自动批准到 `plans/approved/`；
+   - 评估报告写 `reports/forum-plan-eval-<timestamp>.json`；
+   - 简繁类计划若检测到本地离线字典（`vscode/node_modules/pinyin4js/lib/dict/chinese.dict.js`）
+     会附带数据源提示，避免执行时联网。
+   通过项由 `process_approved_plans` 生成 `ai-execute-plan` 任务，worker 对
+   `ai-execute-plan` 全局串行（一次只跑 1 个），避免多个计划并发修改同一工作树；
+   同一包内的多个计划按 priority 依次执行。AI 计划仍保留人工审批，不受论坛自动评估影响。
 
 人工审阅与执行：
 
@@ -334,6 +346,8 @@ worker 的 `grace_seconds` 补跑机制与 fcron 的"错过后开机补执行"�
 | `test_forum_http.py` | 反爬检测与限速器单元测试（`python3 -m unittest`） |
 | `log-manager.sh` | 日志轮转/清理（保留策略见文件头配置）；由 `clean` 任务自动调用 |
 | `plan-manager.sh` | 计划审批（list/approve/reject/expire/status） |
+| `forum-plan-eval.py` | 论坛需求计划自动评估/批准/拒绝（`--apply` 后由 worker 转 `ai-execute-plan`；`ai-execute-plan` 串行执行） |
+| `test_forum_plan_eval.py` | 论坛计划自动评估器单元测试 |
 | `check-vllm.sh` | 本地 vllm 服务就绪检查（`check` / `wait`） |
 | `smart-scheduler.sh` | 独立任务队列调度器（备选，生产用 worker） |
 | `install-service.sh` | 安装 systemd 服务与 `/etc/atlisp/atlisp-worker.env`（0600，存 VLLM_API_KEY） |
