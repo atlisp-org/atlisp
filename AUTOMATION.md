@@ -180,6 +180,35 @@ make all
   云端模型选择顺序：`IMPROVE_MODEL`（仅当其非本地）→ `HEAVY_MODEL` → `NIGHT_MODEL`
   → `OPENCODE_MODEL`（均跳过本地模型）。`IMPROVE_HEAVY_IDLE_ONLY=0` 可关闭闲时门控
   （仍强制云端模型）
+- **双机联合工作（ai02 远端执行器）**：本机 `ai` 保留调度/本地模型/重型任务窗口约束，
+  云端模型任务可卸载到 `ai02` 执行，利用其 28 核 / 32GB 可用内存并行跑 AI 分析与持续改进；
+  远端只做 CPU/云端模型任务，不占用本机 GPU，不运行 CAD GUI 或本地 LLM 推理：
+  - 开关与容量（`/etc/atlisp/atlisp-worker.env` 可覆盖）：`REMOTE_ENABLED=1`、
+    `REMOTE_HOST=ai02`、`REMOTE_WORK_DIR=/home/vitalgg/atlisp`、
+    `REMOTE_MAX_CONCURRENT=1`（强制限制 1–2）、`REMOTE_MIN_MEM_AVAILABLE_MB=4096`。
+    远端任务仍计入云端通道，受 `CLOUD_MAX_CONCURRENT` 与 `REMOTE_MAX_CONCURRENT` 双重上限约束；
+    本地模型任务绝不进入远端通道（本地模型仍在本机 GPU 串行执行）。
+  - 安全任务白名单 `REMOTE_SAFE_TASK_TYPES`（默认 `ai-review,ai-plan,ai-daily,ai-weekly,
+    ai-learn,ai-suggest,ai-article,ai-self-review,ai-introspect,ai-improve`）：
+    纯分析/报告类任务通过 `automation/remote-opencode-run.py` 在远端仓库执行 `opencode run`，
+    沿用本机的 `--format json` 解析、stall 看门狗、会话清理、用量台账（`host` 字段）与日志契约；
+    任务新产生的 `reports/`、`docs/`、`logs/schedule.proposed.json` 会回传本机并刷新 mtime。
+  - 需修改本机工作区/需要本机 CAD/微信公众号/论坛抓取的任务仍在本机执行；
+    `ai-execute-plan`、`autopost-content`、`ai-agent-optimize` 等不进入远端白名单。
+  - `ai-improve` 在云端窗口/重型任务（强制云端）时由远端执行：同步本机
+    `~/.atlisp/improve/{state,generated-tasks,self-review}.json` 与集成分支 →
+    ai02 独立 worktree 执行/验证/提交 → 回传 state、报告、日志并 fetch 回
+    `auto/improve-*` 分支；远端失败/预检不通过时自动回退本机执行，不丢弃任务。
+    重型任务仍受 `IMPROVE_HEAVY_IDLE_WINDOWS` 与窗口剩余时间门控，即使由远端执行也只在
+    闲时使用云端模型。
+  - 每次远端任务启动前实时预检 ssh 可达、`MemAvailable` ≥ 阈值、opencode `--format json`
+    与 helper 是否存在；预检失败或内存不足时自动回退本机云通道（不会把重型任务过滤/归档）。
+  - `status.json` 增加 `active_remote` 与 `concurrency.remote_enabled/remote_host/
+    remote_limit/remote_max/remote_healthy/remote_mem_mb`；dashboard 显示远端槽位。
+  - 部署/更新远端代码：提交本机 `automation` 变更后运行
+    `bash automation/sync-remote.sh`（按 git HEAD 推送对象并 reset 远端各仓库，保留 ignored/
+    untracked 运行数据；会检查远端是否已有未提交 tracked 改动，避免覆盖）。
+    常用检查：`ssh ai02 'free -g; systemctl status semantic-kb ocr-app --no-pager'`。
 
 #### ai-improve 任务分类
 
@@ -284,7 +313,9 @@ worker 的 `grace_seconds` 补跑机制与 fcron 的"错过后开机补执行"�
 
 | 脚本 | 职责 |
 |---|---|
-| `work-service.sh` | worker 主服务：监听任务队列、按调度建任务、并发执行、重试、状态上报 |
+| `work-service.sh` | worker 主服务：监听任务队列、按调度建任务、并发执行、重试、状态上报（含 ai02 远端执行通道） |
+| `remote-opencode-run.py` | ai02 远端 opencode 包装器：stdin JSON 请求、流式事件输出、超时/断开会话清理 |
+| `sync-remote.sh` | 把本机各 git 仓库 HEAD 同步到 ai02 远端执行器（保留远端运行数据） |
 | `schedule.sh` | 数据驱动调度（`source` 进 worker）：按天去重、宽限补跑、校验后应用自迭代调度 |
 | `schedule.json` | 调度默认基线（生效配置在 `logs/schedule.json`） |
 | `validate-schedule.py` | 校验 AI 生成的候选调度（类型/时间/优先级/days/schema + 关键任务保护） |
