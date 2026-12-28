@@ -118,7 +118,8 @@ make all
 
 - 服务单元：`automation/atlisp-worker.service`（安装：`sudo automation/install-service.sh`）
 - 任务编排完全由数据驱动：`automation/schedule.json`（默认基线）→ `logs/schedule.json`（生效配置）
-- 支持按天去重、宽限期补跑（`grace_seconds`）、按优先级并发（AI 任务 3 路 / 普通任务 2 路）
+- 支持按天去重、宽限期补跑（`grace_seconds`）、按优先级并发（云端模型 AI 任务最多 3 路，
+  本地模型 AI 任务串行 1 路 / 普通任务 2 路）
 - 每天 06:00 的自我迭代任务会分析运行指标并**自动改写自身调度**（候选配置经
   `validate-schedule.py` 校验通过才生效，历史备份在 `logs/schedule-history/`；
   校验器强制保留 `self-review`、`introspection`、`ai-forum` 三个任务，防止常态能力被优化掉）
@@ -141,6 +142,10 @@ make all
   支持跨零点）内启动的 AI 任务改用 `LOCAL_MODEL`（默认本地 `vllm/atlisp`），并把
   ai-improve 执行间隔缩短到 `IMPROVE_LOCAL_INTERVAL`（默认 300s；自适应范围
   `IMPROVE_LOCAL_MIN`~`IMPROVE_LOCAL_MAX`，默认 120~900s）。置空 `LOCAL_MODEL` 可关闭
+- 模型感知并发：本地模型（`vllm/*`、`local/*`、`ollama/*` 等，或空模型沿用 opencode
+  默认本地模型）**不并行**，AI 并发上限收敛为 `LOCAL_MAX_CONCURRENT`（默认 1）；
+  云端模型（如 `deepseek/*`）按 `MAX_CONCURRENT` 与负载自适应并行。
+  `status.json` 的 `concurrency.model` / `model_is_local` / `local_max` 记录当前生效策略
 - 夜间廉价模型：窗口（默认 18:05 → 次日 08:30，`NIGHT_START`/`NIGHT_END` 可调，HH:MM
   支持跨零点，start 含 end 不含）内启动的 AI 任务自动改用 `NIGHT_MODEL`（默认
   `deepseek/deepseek-flash`）降成本；self-review（06:00）也在窗口内，introspection（09:00）
@@ -153,6 +158,13 @@ make all
   更长提示词时间预算与更多尝试次数 `IMPROVE_HEAVY_MAX_ATTEMPTS`（默认 3），
   维护重试与保留期也延长（`IMPROVE_HEAVY_BLOCKED_RETRY_AFTER` 默认 7200s、
   `IMPROVE_HEAVY_BLOCKED_MAX_RETRIES` 默认 3、`IMPROVE_HEAVY_ARCHIVE_AFTER` 默认 30 天）
+- 重型任务只在**闲时**执行并强制使用**云端模型**，绝不使用本地模型：
+  门控条件为非本地模型窗口且 `load/核数 < IMPROVE_HEAVY_MAX_LOAD_PER_CORE`（默认取
+  `IMPROVE_LOAD_BUSY`=1.0）、`MemAvailable ≥ IMPROVE_HEAVY_MIN_MEM_PCT`（默认取
+  `IMPROVE_MEM_WARN`=8%）；不满足时自动延后重型任务，先执行普通任务。
+  云端模型选择顺序：`IMPROVE_MODEL`（仅当其非本地）→ `HEAVY_MODEL` → `NIGHT_MODEL`
+  → `OPENCODE_MODEL`（均跳过本地模型）。`IMPROVE_HEAVY_IDLE_ONLY=0` 可关闭闲时门控
+  （仍强制云端模型）
 
 #### ai-improve 任务分类
 
