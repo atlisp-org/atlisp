@@ -147,6 +147,11 @@ make all
   与 08:30-18:05 白天时段的临时任务用默认模型。置空 `NIGHT_MODEL` 即关闭；
   实际使用的模型会记录在 `logs/worker.log` 的 `Calling opencode (model=…)` 与
   `logs/opencode-usage.jsonl` 的 `model` 字段
+- 重型 CAD/项目数据 PLAN 项不再被 analyzer 过滤：会打 `heavy_cad` 标记并保留在任务队列；
+  worker 为其分配延长超时 `IMPROVE_HEAVY_TIMEOUT`（默认 3600s，且不低于普通超时）、
+  更长提示词时间预算与更多尝试次数 `IMPROVE_HEAVY_MAX_ATTEMPTS`（默认 3），
+  维护重试与保留期也延长（`IMPROVE_HEAVY_BLOCKED_RETRY_AFTER` 默认 7200s、
+  `IMPROVE_HEAVY_BLOCKED_MAX_RETRIES` 默认 3、`IMPROVE_HEAVY_ARCHIVE_AFTER` 默认 30 天）
 
 work-service.sh 使用的任务类型（schedule.json 的 `type` 字段）：
 `sync`、`lint`、`optimize`、`generate`、`docs`、`clean`、`full-check`
