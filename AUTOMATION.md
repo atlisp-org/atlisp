@@ -175,6 +175,8 @@ make all
 - 重型任务只在**闲时**执行并强制使用**云端模型**，绝不使用本地模型：
   闲时窗口由 `IMPROVE_HEAVY_IDLE_WINDOWS` 定义，默认
   `00:00-08:30,12:00-14:00,18:00-24:00`；窗口外自动延后重型任务，先执行普通任务。
+  若当前闲时窗口剩余时间不足该任务超时预算（`IMPROVE_HEAVY_TIMEOUT`），也会延后到下一个
+  足够长的闲时窗口，避免启动后跨入本地模型/忙时窗口。
   云端模型选择顺序：`IMPROVE_MODEL`（仅当其非本地）→ `HEAVY_MODEL` → `NIGHT_MODEL`
   → `OPENCODE_MODEL`（均跳过本地模型）。`IMPROVE_HEAVY_IDLE_ONLY=0` 可关闭闲时门控
   （仍强制云端模型）
