@@ -147,11 +147,32 @@ make all
   与 08:30-18:05 白天时段的临时任务用默认模型。置空 `NIGHT_MODEL` 即关闭；
   实际使用的模型会记录在 `logs/worker.log` 的 `Calling opencode (model=…)` 与
   `logs/opencode-usage.jsonl` 的 `model` 字段
-- 重型 CAD/项目数据 PLAN 项不再被 analyzer 过滤：会打 `heavy_cad` 标记并保留在任务队列；
+- 重型 CAD/项目数据 PLAN 项不再被 analyzer 过滤：归类为独立 kind `plan-heavy-cad`
+  （兼容保留 `evidence.heavy_cad` 标记）并保留在任务队列，不占普通生成配额；
   worker 为其分配延长超时 `IMPROVE_HEAVY_TIMEOUT`（默认 3600s，且不低于普通超时）、
   更长提示词时间预算与更多尝试次数 `IMPROVE_HEAVY_MAX_ATTEMPTS`（默认 3），
   维护重试与保留期也延长（`IMPROVE_HEAVY_BLOCKED_RETRY_AFTER` 默认 7200s、
   `IMPROVE_HEAVY_BLOCKED_MAX_RETRIES` 默认 3、`IMPROVE_HEAVY_ARCHIVE_AFTER` 默认 30 天）
+
+#### ai-improve 任务分类
+
+任务分类的单一事实源是 `automation/improve_taxonomy.py`，worker、analyzer、dashboard
+共用同一份分类/中文标签/顺序/默认启用策略（看板 `/api/status` 也返回 taxonomy）：
+
+| 分类 | kind | 默认自动 | 说明 |
+|---|---|---:|---|
+| 质量回归 `quality` | `eval-regression`、`drawing-metric-gap`、`kb-eval-gap` | ✅ | 评测/指标/检索失败项，优先修复 |
+| 能力基准与契约 `capability` | `tool-contract-gap`、`drawing-benchmark-gap` | ✅ | 工具契约与识图绘图基准缺口 |
+| 重型 CAD 专项 `heavy-cad` | `plan-heavy-cad` | ✅ | 依赖 CAD/真实项目数据的 PLAN 项，延长超时/重试/保留期，不占普通配额 |
+| 功能演进 `feature` | `plan-high-value`、`plan-backlog`、`agent-feature`、`feature-plan` | ✅ | packages PLAN、agent 与 lib/kernel/server/atlispcc/vscode 功能计划 |
+| 文档与元数据 `docs` | `docstring-missing`、`returns-missing`、`example-missing` | ❌ | 仅显式 `--kinds`/`IMPROVE_ALLOWED_KINDS` 启用 |
+| 合规与治理 `governance` | `compliance-mapping` | ❌ | 需专业/人工校核，默认不自动执行 |
+| 能力基准与契约（遗留） | `benchmark-coverage` | ❌ | 静态旧队列遗留项，默认不自动执行 |
+
+analyzer 的新任务配额按分类分配：`quality` 30%（失败项优先）、`capability` 20%、
+`feature` 50%（内部 plan 50% / agent 25% / extra 25%，未用配额按价值分回填）；
+`plan-heavy-cad` 始终额外保留，不受 `max_new` 配额截断。查看任务与队列时，
+看板会按上述分类分组展示，并标注哪些类型默认启用。
 
 work-service.sh 使用的任务类型（schedule.json 的 `type` 字段）：
 `sync`、`lint`、`optimize`、`generate`、`docs`、`clean`、`full-check`
