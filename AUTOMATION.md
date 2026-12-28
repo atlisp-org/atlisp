@@ -137,6 +137,10 @@ make all
   解析、标题查找清理与「先读文件」提示，不会因升级直接失效
 - 可选 `OPENCODE_MODEL` / `OPENCODE_AGENT`（写进 `/etc/atlisp/atlisp-worker.env`）固定自动化
   使用的模型/agent；不设则用 `~/.config/opencode/opencode.json` 的默认值
+- 本地模型窗口：`LOCAL_WINDOWS`（默认 `09:00-12:00,14:00-18:00`，逗号分隔 HH:MM-HH:MM，
+  支持跨零点）内启动的 AI 任务改用 `LOCAL_MODEL`（默认本地 `vllm/atlisp`），并把
+  ai-improve 执行间隔缩短到 `IMPROVE_LOCAL_INTERVAL`（默认 300s；自适应范围
+  `IMPROVE_LOCAL_MIN`~`IMPROVE_LOCAL_MAX`，默认 120~900s）。置空 `LOCAL_MODEL` 可关闭
 - 夜间廉价模型：窗口（默认 18:05 → 次日 08:30，`NIGHT_START`/`NIGHT_END` 可调，HH:MM
   支持跨零点，start 含 end 不含）内启动的 AI 任务自动改用 `NIGHT_MODEL`（默认
   `deepseek/deepseek-flash`）降成本；self-review（06:00）也在窗口内，introspection（09:00）
