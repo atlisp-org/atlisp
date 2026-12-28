@@ -118,8 +118,8 @@ make all
 
 - 服务单元：`automation/atlisp-worker.service`（安装：`sudo automation/install-service.sh`）
 - 任务编排完全由数据驱动：`automation/schedule.json`（默认基线）→ `logs/schedule.json`（生效配置）
-- 支持按天去重、宽限期补跑（`grace_seconds`）、按优先级并发（云端模型 AI 任务最多 3 路，
-  本地模型 AI 任务串行 1 路 / 普通任务 2 路）
+- 支持按天去重、宽限期补跑（`grace_seconds`）、按优先级并发（双通道：本地模型 AI 通道
+  串行 1 路、云端模型 AI 通道独立自适应最多 3 路，二者可同时运行；普通任务 2 路）
 - 每天 06:00 的自我迭代任务会分析运行指标并**自动改写自身调度**（候选配置经
   `validate-schedule.py` 校验通过才生效，历史备份在 `logs/schedule-history/`；
   校验器强制保留 `self-review`、`introspection`、`ai-forum` 三个任务，防止常态能力被优化掉）
@@ -142,10 +142,24 @@ make all
   支持跨零点）内启动的 AI 任务改用 `LOCAL_MODEL`（默认本地 `vllm/atlisp`），并把
   ai-improve 执行间隔缩短到 `IMPROVE_LOCAL_INTERVAL`（默认 300s；自适应范围
   `IMPROVE_LOCAL_MIN`~`IMPROVE_LOCAL_MAX`，默认 120~900s）。置空 `LOCAL_MODEL` 可关闭
-- 模型感知并发：本地模型（`vllm/*`、`local/*`、`ollama/*` 等，或空模型沿用 opencode
-  默认本地模型）**不并行**，AI 并发上限收敛为 `LOCAL_MAX_CONCURRENT`（默认 1）；
-  云端模型（如 `deepseek/*`）按 `MAX_CONCURRENT` 与负载自适应并行。
-  `status.json` 的 `concurrency.model` / `model_is_local` / `local_max` 记录当前生效策略
+- 双通道模型并发：按任务最终模型分流到独立通道——本地模型（`vllm/*`、`local/*`、
+  `ollama/*` 等，或空模型沿用 opencode 默认本地模型）进入本地通道，**不并行**，上限
+  `LOCAL_MAX_CONCURRENT`（默认 1）；云端模型（如 `deepseek/*`）进入云端通道，上限
+  `CLOUD_MAX_CONCURRENT`（默认等于 `MAX_CONCURRENT`=3）并按负载/可用内存自适应。
+  因此允许「1 个本地任务 + N 个云端任务」同时运行；同一通道内仍受各自上限约束。
+- 任务级模型策略：任务 JSON 的 `model` 字段（`auto`/`local`/`cloud`，默认 `auto`；
+  `schedule.json` 任务项也可选 `model`，由 `schedule.sh` 传给 `create_task` 并经
+  `validate-schedule.py` 校验）：
+  - `local`：强制本地通道与本地模型（任何时段均可显式指定，仍受本地 1 路约束）；
+  - `cloud`：强制云端通道与云端模型（任何时段均可显式指定，本地窗口内也可与本地任务并行）；
+  - `auto`：`CLOUD_AI_TASK_TYPES`（默认 `ai-plan,ai-execute-plan,ai-forum,ai-article,
+    ai-suggest,ai-self-review,ai-introspect,ai-agent-optimize`）走云端；其余任务与
+    `ai-improve` 跟随当前时间窗口模型（本地窗口→本地通道，其余→云端通道）。
+  `ai-improve` 仍为单实例（`improve.lock`），但调度门控只检查目标通道是否已满，
+  不再因另一通道有任务而阻塞；其任务记录会写入 `model_used`/`lane`。
+  `status.json` 增加 `active_local`/`active_cloud` 与 `concurrency.local_limit`/
+  `local_max`/`cloud_limit`/`cloud_max`，同时保留 `ai_limit`/`ai_max`（两通道合计）、
+  `model`/`model_is_local` 记录当前时间窗口默认模型
 - 夜间廉价模型：窗口（默认 18:05 → 次日 08:30，`NIGHT_START`/`NIGHT_END` 可调，HH:MM
   支持跨零点，start 含 end 不含）内启动的 AI 任务自动改用 `NIGHT_MODEL`（默认
   `deepseek/deepseek-flash`）降成本；self-review（06:00）也在窗口内，introspection（09:00）
