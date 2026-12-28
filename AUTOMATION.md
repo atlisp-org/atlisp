@@ -159,9 +159,8 @@ make all
   维护重试与保留期也延长（`IMPROVE_HEAVY_BLOCKED_RETRY_AFTER` 默认 7200s、
   `IMPROVE_HEAVY_BLOCKED_MAX_RETRIES` 默认 3、`IMPROVE_HEAVY_ARCHIVE_AFTER` 默认 30 天）
 - 重型任务只在**闲时**执行并强制使用**云端模型**，绝不使用本地模型：
-  门控条件为非本地模型窗口且 `load/核数 < IMPROVE_HEAVY_MAX_LOAD_PER_CORE`（默认取
-  `IMPROVE_LOAD_BUSY`=1.0）、`MemAvailable ≥ IMPROVE_HEAVY_MIN_MEM_PCT`（默认取
-  `IMPROVE_MEM_WARN`=8%）；不满足时自动延后重型任务，先执行普通任务。
+  闲时窗口由 `IMPROVE_HEAVY_IDLE_WINDOWS` 定义，默认
+  `00:00-08:30,12:00-14:00,18:00-24:00`；窗口外自动延后重型任务，先执行普通任务。
   云端模型选择顺序：`IMPROVE_MODEL`（仅当其非本地）→ `HEAVY_MODEL` → `NIGHT_MODEL`
   → `OPENCODE_MODEL`（均跳过本地模型）。`IMPROVE_HEAVY_IDLE_ONLY=0` 可关闭闲时门控
   （仍强制云端模型）
