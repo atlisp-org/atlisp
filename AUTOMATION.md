@@ -225,6 +225,18 @@ make all
     拉取结果/state/报告/分支，不重复启动；卡死看门狗通过远端 `cancel` 文件取消（rc=125），
     远端超时由 runner 自行终止（rc=124）。远端 improve 运行期间每 5 秒回传 state，
     看板实时显示远端正在执行的改进任务；远端作业目录保留以便审计/重连。
+  - **决策摘要自动分析与处理**：worker 每 `DECISION_AUTO_INTERVAL`（默认 300s）运行
+    `automation/decision-auto.py --apply --quiet`，对看板决策摘要告警做保守自愈：
+    - `ai-eval` 失败（能力注册表/工作队列等生成物过期）→ 自动重生成并复跑 ai-eval，
+      仅生成物变化时自动提交；
+    - 重型分类被误隔离 → 重跑 self-review 清理；
+    - 可执行队列偏低 / 无动态任务 → 运行 improve-analyzer 刷新 overlay；
+    - `auto/improve-integration` 有提交待合并 → 仅当无运行中任务且 packages 工作树干净时
+      自动 merge（生成物冲突自动重生成，ai-eval 通过后提交并 push；受保护分支会建 PR），
+      否则延后；
+    - 已终结任务的旧 `auto/improve-*` 分支自动归档到 `refs/archive/improve/<sid>`
+      （保留提交），不归档集成分支、运行中任务/active worktree 分支；看板统计也排除
+      活跃 worktree 分支。
   - **真机 CAD 测试分配**：worker/improve 任务环境注入 `MCP_CAD_URL`（默认
     `http://192.168.1.53:8110`，当前为局域网 Windows AutoCAD 24.1s 真机，`ai` 与 `ai02`
     均可访问）；plan/feature/benchmark/eval 类 improve 任务提示词自动附加真机 MCP 使用说明，
@@ -354,6 +366,8 @@ worker 的 `grace_seconds` 补跑机制与 fcron 的"错过后开机补执行"�
 |---|---|
 | `work-service.sh` | worker 主服务：监听任务队列、按调度建任务、并发执行、重试、状态上报（含 ai02 远端执行通道） |
 | `remote-job-runner.py` | ai02 可断线重连远端作业运行器（`run/status/cancel`；独立会话、状态/输出/取消文件） |
+| `decision-auto.py` | 决策摘要自动分析/自愈（ai-eval 修复、误隔离清理、空闲自动合并、历史分支归档） |
+| `test_decision_auto.py` | 决策摘要自动处理单元测试 |
 | `improve-lane.py` | 双机并行 improve 本地 lane 辅助（pick/claim/materialize/prepare/merge-result） |
 | `test_improve_lane.py` | 本地并行 lane claim/materialize/merge 单元测试 |
 | `remote-opencode-run.py` | ai02 远端 opencode 包装器（兼容旧流式模式；新任务走 remote-job-runner） |
