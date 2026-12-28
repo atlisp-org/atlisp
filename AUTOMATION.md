@@ -142,6 +142,12 @@ make all
   支持跨零点）内启动的 AI 任务改用 `LOCAL_MODEL`（默认本地 `vllm/atlisp`），并把
   ai-improve 执行间隔缩短到 `IMPROVE_LOCAL_INTERVAL`（默认 300s；自适应范围
   `IMPROVE_LOCAL_MIN`~`IMPROVE_LOCAL_MAX`，默认 120~900s）。置空 `LOCAL_MODEL` 可关闭
+- 本地模型慢速宽容：本地模型任务使用独立的 `LOCAL_AI_TASK_TIMEOUT`（默认 5400s=90 分钟，
+  取不低于调用方要求）、`LOCAL_AI_STALL_TIMEOUT`（默认 1800s）与 `LOCAL_AI_STALL_GRACE`
+  （默认 600s），避免本地 `vllm/atlisp` 较慢时被 1800s/900s 超时或 600s 看门狗判卡死；
+  `ai-improve` 本地模型普通任务使用 `IMPROVE_LOCAL_TIMEOUT`（默认 5400s），提示词时间预算
+  随超时动态放宽（可从容分步执行，不因赶时间跳过验证）。云端/远端任务与重型任务仍沿用原
+  超时与闲时窗口策略。均可经 `/etc/atlisp/atlisp-worker.env` 覆盖。
 - 双通道模型并发：按任务最终模型分流到独立通道——本地模型（`vllm/*`、`local/*`、
   `ollama/*` 等，或空模型沿用 opencode 默认本地模型）进入本地通道，**不并行**，上限
   `LOCAL_MAX_CONCURRENT`（默认 1）；云端模型（如 `deepseek/*`）进入云端通道，上限
