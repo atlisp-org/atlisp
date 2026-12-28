@@ -209,6 +209,14 @@ make all
     闲时使用云端模型。
   - 每次远端任务启动前实时预检 ssh 可达、`MemAvailable` ≥ 阈值、opencode `--format json`
     与 helper 是否存在；预检失败或内存不足时自动回退本机云通道（不会把重型任务过滤/归档）。
+  - **双机并行 improve lane**：当 `ai02` 上有远端 AI 任务运行时，worker 自动通过
+    `automation/improve-lane.py pick` 选择下一个可执行队列任务并创建 `ai-improve-local`，
+    在本机用独立 state 目录（`~/.atlisp/improve/lane-local`）、独立 worktree
+    （`/tmp/atlisp-improve-local`）和云端模型运行（不使用本地 GPU），与 `ai02` 主 lane
+    形成“ai 主机一个 + ai02 主机一个”并行。`parallel-claims.json` 将领取任务标记为
+    running 并阻止远端主 lane 重复领取；远端 state 周期回传时通过 `materialize` 保留
+    claim 与本地结果；完成后 `merge-result` 合并结果到主 state，本地 lane 提交停在独立
+    `auto/improve-*` 分支等待 review/合并（不并发更新集成分支）。
   - **可断线重连远端作业**：远端 opencode/improve 任务由 `automation/remote-job-runner.py`
     以 `nohup setsid` 独立会话在 `ai02` 运行，本机仅每 5 秒轮询
     `~/.atlisp/remote-jobs/<job-id>/{request.json,status.json,stdout,stderr,output.log,cancel}`；
@@ -341,6 +349,8 @@ worker 的 `grace_seconds` 补跑机制与 fcron 的"错过后开机补执行"�
 |---|---|
 | `work-service.sh` | worker 主服务：监听任务队列、按调度建任务、并发执行、重试、状态上报（含 ai02 远端执行通道） |
 | `remote-job-runner.py` | ai02 可断线重连远端作业运行器（`run/status/cancel`；独立会话、状态/输出/取消文件） |
+| `improve-lane.py` | 双机并行 improve 本地 lane 辅助（pick/claim/materialize/prepare/merge-result） |
+| `test_improve_lane.py` | 本地并行 lane claim/materialize/merge 单元测试 |
 | `remote-opencode-run.py` | ai02 远端 opencode 包装器（兼容旧流式模式；新任务走 remote-job-runner） |
 | `test_remote_job_runner.py` | 远端作业运行器单元测试（opencode/improve/cancel） |
 | `sync-remote.sh` | 把本机各 git 仓库 HEAD 同步到 ai02 远端执行器（保留远端运行数据） |
