@@ -209,6 +209,14 @@ make all
     闲时使用云端模型。
   - 每次远端任务启动前实时预检 ssh 可达、`MemAvailable` ≥ 阈值、opencode `--format json`
     与 helper 是否存在；预检失败或内存不足时自动回退本机云通道（不会把重型任务过滤/归档）。
+  - **可断线重连远端作业**：远端 opencode/improve 任务由 `automation/remote-job-runner.py`
+    以 `nohup setsid` 独立会话在 `ai02` 运行，本机仅每 5 秒轮询
+    `~/.atlisp/remote-jobs/<job-id>/{request.json,status.json,stdout,stderr,output.log,cancel}`；
+    本机 `worker` 重启、SSH 断开或本机重启不会杀掉远端作业。任务恢复为 pending 时
+    按 `job-id = <task_id>-r<retry_count>` 重新连接已有作业：运行中继续等待、已完成直接
+    拉取结果/state/报告/分支，不重复启动；卡死看门狗通过远端 `cancel` 文件取消（rc=125），
+    远端超时由 runner 自行终止（rc=124）。远端 improve 运行期间每 5 秒回传 state，
+    看板实时显示远端正在执行的改进任务；远端作业目录保留以便审计/重连。
   - `status.json` 增加 `active_remote` 与 `concurrency.remote_enabled/remote_host/
     remote_limit/remote_max/remote_healthy/remote_mem_mb`；dashboard 显示远端槽位。
   - 部署/更新远端代码：提交本机 `automation` 变更后运行
@@ -332,7 +340,9 @@ worker 的 `grace_seconds` 补跑机制与 fcron 的"错过后开机补执行"�
 | 脚本 | 职责 |
 |---|---|
 | `work-service.sh` | worker 主服务：监听任务队列、按调度建任务、并发执行、重试、状态上报（含 ai02 远端执行通道） |
-| `remote-opencode-run.py` | ai02 远端 opencode 包装器：stdin JSON 请求、流式事件输出、超时/断开会话清理 |
+| `remote-job-runner.py` | ai02 可断线重连远端作业运行器（`run/status/cancel`；独立会话、状态/输出/取消文件） |
+| `remote-opencode-run.py` | ai02 远端 opencode 包装器（兼容旧流式模式；新任务走 remote-job-runner） |
+| `test_remote_job_runner.py` | 远端作业运行器单元测试（opencode/improve/cancel） |
 | `sync-remote.sh` | 把本机各 git 仓库 HEAD 同步到 ai02 远端执行器（保留远端运行数据） |
 | `schedule.sh` | 数据驱动调度（`source` 进 worker）：按天去重、宽限补跑、校验后应用自迭代调度 |
 | `schedule.json` | 调度默认基线（生效配置在 `logs/schedule.json`） |
