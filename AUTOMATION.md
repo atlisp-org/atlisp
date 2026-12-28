@@ -225,6 +225,11 @@ make all
     拉取结果/state/报告/分支，不重复启动；卡死看门狗通过远端 `cancel` 文件取消（rc=125），
     远端超时由 runner 自行终止（rc=124）。远端 improve 运行期间每 5 秒回传 state，
     看板实时显示远端正在执行的改进任务；远端作业目录保留以便审计/重连。
+  - **真机 CAD 测试分配**：worker/improve 任务环境注入 `MCP_CAD_URL`（默认
+    `http://192.168.1.53:8110`，当前为局域网 Windows AutoCAD 24.1s 真机，`ai` 与 `ai02`
+    均可访问）；plan/feature/benchmark/eval 类 improve 任务提示词自动附加真机 MCP 使用说明，
+    要求写测试先 `new_document` 新建临时文档、禁止修改用户当前图纸、测完关闭不保存；CAD
+    主机可通过 `w:/atlisp/packages/` 访问本机 packages 源码。
   - `status.json` 增加 `active_remote` 与 `concurrency.remote_enabled/remote_host/
     remote_limit/remote_max/remote_healthy/remote_mem_mb`；dashboard 显示远端槽位。
   - 部署/更新远端代码：提交本机 `automation` 变更后运行
