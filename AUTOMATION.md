@@ -250,6 +250,8 @@ make all
     拒绝覆盖；systemd 单元见 `automation/systemd/`）。也可手工运行
     `bash automation/sync-remote.sh` 立即同步（`SYNC_ALLOW_BUSY=1` 可强制在远端任务运行时同步）。
     同步日志：`logs/remote-sync.log`。
+    `ai02` 上各仓库的 `origin` 已直接指向 `ssh://ai/home/vitalgg/atlisp/...`，且移除了 `gitee`
+    remote 与 `refs/remotes/gitee/*`；`ai02` 的 pull/push 只走局域网 `ai` 主机，不再访问 Gitee。
     常用检查：`ssh ai02 'free -g; systemctl status semantic-kb ocr-app --no-pager'`。
 
 #### ai-improve 任务分类
