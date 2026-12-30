@@ -244,9 +244,12 @@ make all
     主机可通过 `w:/atlisp/packages/` 访问本机 packages 源码。
   - `status.json` 增加 `active_remote` 与 `concurrency.remote_enabled/remote_host/
     remote_limit/remote_max/remote_healthy/remote_mem_mb`；dashboard 显示远端槽位。
-  - 部署/更新远端代码：提交本机 `automation` 变更后运行
-    `bash automation/sync-remote.sh`（按 git HEAD 推送对象并 reset 远端各仓库，保留 ignored/
-    untracked 运行数据；会检查远端是否已有未提交 tracked 改动，避免覆盖）。
+  - 部署/更新远端代码：`systemd` 定时器 `atlisp-remote-sync.timer` 每 60 秒自动执行
+    `automation/sync-remote.sh`（按 git HEAD 推送对象并 reset 远端各仓库，保留 ignored/
+    untracked 运行数据；远端有 AI/改进任务运行时自动跳过；检查远端未提交 tracked 改动并
+    拒绝覆盖；systemd 单元见 `automation/systemd/`）。也可手工运行
+    `bash automation/sync-remote.sh` 立即同步（`SYNC_ALLOW_BUSY=1` 可强制在远端任务运行时同步）。
+    同步日志：`logs/remote-sync.log`。
     常用检查：`ssh ai02 'free -g; systemctl status semantic-kb ocr-app --no-pager'`。
 
 #### ai-improve 任务分类
@@ -372,7 +375,8 @@ worker 的 `grace_seconds` 补跑机制与 fcron 的"错过后开机补执行"�
 | `test_improve_lane.py` | 本地并行 lane claim/materialize/merge 单元测试 |
 | `remote-opencode-run.py` | ai02 远端 opencode 包装器（兼容旧流式模式；新任务走 remote-job-runner） |
 | `test_remote_job_runner.py` | 远端作业运行器单元测试（opencode/improve/cancel） |
-| `sync-remote.sh` | 把本机各 git 仓库 HEAD 同步到 ai02 远端执行器（保留远端运行数据） |
+| `sync-remote.sh` | 把本机各 git 仓库 HEAD 同步到 ai02 远端执行器（保留远端运行数据；定时器每 60s 自动执行） |
+| `systemd/atlisp-remote-sync.{service,timer}` | ai → ai02 局域网仓库自动同步定时器（systemd 安装单元） |
 | `schedule.sh` | 数据驱动调度（`source` 进 worker）：按天去重、宽限补跑、校验后应用自迭代调度 |
 | `schedule.json` | 调度默认基线（生效配置在 `logs/schedule.json`） |
 | `validate-schedule.py` | 校验 AI 生成的候选调度（类型/时间/优先级/days/schema + 关键任务保护） |
