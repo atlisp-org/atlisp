@@ -4,7 +4,8 @@
 > **数据来源**：`https://www.mucad.cn/` 官网、`/manual` 使用手册、`/download`、`/changelog`、`/user-center` 与 `sitemap.xml`（共抓取 534 条 URL，解析 504 个手册页、20 个功能分区、约 500 个命令条目）。  
 > **性质**：公开产品与公开手册的竞品分析；不逆向、不复制其代码/资源/字节码/美术素材。  
 > **配套文档**：`STRATEGY-2027.md`（年度战略）、`BUSINESS-PLAN-2027.md`（商业化）、`packages/docs/complete-construction-drawing-plan-20261230.md`（完整施工图 AI 闭环）、`packages/docs/library-reuse-drawing-plan-20261230.md`（图库复用）。本计划补充「高频效率工具 + 室内施工图产品化」这一层，与上述计划互补而非重复。  
-> **状态图例**：✅ 已有能力　◐ 有底座但缺产品化/闭环　❌ 缺口
+> **状态图例**：✅ 已有能力　◐ 有底座但缺产品化/闭环　❌ 缺口  
+> **可执行计划项**：已拆分并落到 `packages/docs/mucad-benchmark-plan-20261231.md`，由 `automation/improve-analyzer.py` 自动排期；本文件保留完整竞品分析与战略背景。
 
 ---
 
